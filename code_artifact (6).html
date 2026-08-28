@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>青春百寶箱 - 互動教案與桌遊系統</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+        
+        body { 
+            font-family: 'Noto Sans TC', sans-serif; 
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+        
+        .perspective-1000 { perspective: 1000px; }
+        .transform-style-3d { transform-style: preserve-3d; }
+        .backface-hidden { backface-visibility: hidden; }
+        .rotate-y-180 { transform: rotateY(180deg); }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-5px); }
+            40%, 80% { transform: translateX(5px); }
+        }
+        .animate-shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in { animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #fef3c7; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #d97706; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #b45309; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-amber-50 to-orange-100 text-slate-800 min-h-screen flex flex-col overflow-x-hidden">
+
+    <header class="bg-gradient-to-r from-amber-700 to-amber-900 text-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center space-x-3 select-none">
+                <span class="text-4xl animate-float drop-shadow-md">🎴</span>
+                <div>
+                    <h1 class="text-2xl font-black tracking-widest text-amber-50 drop-shadow">青春百寶箱</h1>
+                    <p class="text-xs text-amber-200 font-medium tracking-wider">高齡懷舊與認知互動桌遊</p>
+                </div>
+            </div>
+
+            <nav class="flex flex-wrap gap-2">
+                <button onclick="switchMode('classic')" class="nav-btn px-4 py-2 rounded-xl text-sm font-bold transition-all duration-300 transform active:scale-95 bg-amber-500 text-amber-950 shadow-md border-b-4 border-amber-600" data-mode="classic">經典翻牌</button>
+                <button onclick="switchMode('coop')" class="nav-btn px-4 py-2 rounded-xl text-sm font-bold transition-all duration-300 transform active:scale-95 hover:bg-amber-600 border-b-4 border-transparent hover:border-amber-700 text-white" data-mode="coop">合作挑戰</button>
+                <button onclick="switchMode('story')" class="nav-btn px-4 py-2 rounded-xl text-sm font-bold transition-all duration-300 transform active:scale-95 hover:bg-amber-600 border-b-4 border-transparent hover:border-amber-700 text-white" data-mode="story">懷舊故事</button>
+                <button onclick="switchMode('sort')" class="nav-btn px-4 py-2 rounded-xl text-sm font-bold transition-all duration-300 transform active:scale-95 hover:bg-amber-600 border-b-4 border-transparent hover:border-amber-700 text-white" data-mode="sort">分類挑戰</button>
+                <button onclick="switchMode('memory')" class="nav-btn px-4 py-2 rounded-xl text-sm font-bold transition-all duration-300 transform active:scale-95 hover:bg-amber-600 border-b-4 border-transparent hover:border-amber-700 text-white" data-mode="memory">順序記憶</button>
+                <button onclick="switchMode('versus')" class="nav-btn px-4 py-2 rounded-xl text-sm font-bold transition-all duration-300 transform active:scale-95 hover:bg-amber-600 border-b-4 border-transparent hover:border-amber-700 text-white" data-mode="versus">雙人對戰收牌</button>
+            </nav>
+
+            <div class="flex items-center gap-3">
+                <button onclick="openEditor()" class="bg-white/10 hover:bg-white/20 backdrop-blur-sm text-white px-3 py-2 rounded-xl text-sm font-bold transition-all shadow border border-white/20 flex items-center gap-2">
+                    <span class="text-lg">✏️</span> <span>牌卡管理</span>
+                </button>
+                <button onclick="openLessonPlan()" class="bg-white/10 hover:bg-white/20 backdrop-blur-sm text-white px-3 py-2 rounded-xl text-sm font-bold transition-all shadow border border-white/20 flex items-center gap-2">
+                    <span class="text-lg">📖</span> <span>教案指南</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-6 flex flex-col relative z-10">
+        
+        <div class="bg-white/80 backdrop-blur-md rounded-2xl shadow-lg border border-amber-200/50 p-5 mb-8 flex flex-wrap justify-between items-center gap-4 animate-pop-in">
+            <div>
+                <h2 id="modeTitle" class="text-2xl font-black text-amber-900 drop-shadow-sm">經典翻牌模式</h2>
+                <p id="modeHintText" class="text-sm font-medium text-slate-600 mt-1">點擊兩張卡片，找出相同的懷舊物件！(內含趣味彩蛋喔)</p>
+            </div>
+            
+            <div class="flex flex-wrap items-center gap-3">
+                <!-- 單人計分板 -->
+                <div id="scoreBoard" class="flex items-center gap-2 text-sm font-bold text-amber-900 bg-amber-100/80 px-5 py-2.5 rounded-xl border border-amber-300 shadow-inner">
+                    <span>✨ 成功進度：</span>
+                    <span id="matchVal" class="text-2xl text-amber-600 drop-shadow-sm">0</span>
+                </div>
+
+                <!-- 雙人對戰收牌計分板 -->
+                <div id="versusScoreBoard" class="hidden items-center gap-4 bg-slate-50 px-4 py-2 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center gap-2">
+                        <span class="text-indigo-600 font-black">玩家 A (下方)：</span>
+                        <span id="scoreA" class="text-2xl text-indigo-500 font-bold drop-shadow-sm">0</span> 張
+                    </div>
+                    <div class="w-px h-6 bg-slate-300"></div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-rose-600 font-black">玩家 B (上方)：</span>
+                        <span id="scoreB" class="text-2xl text-rose-500 font-bold drop-shadow-sm">0</span> 張
+                    </div>
+                </div>
+                
+                <div id="memoryControls" class="hidden items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 shadow-sm">
+                    <label class="text-sm font-bold text-slate-700">挑戰張數：</label>
+                    <select id="memoryCountSelect" onchange="initGame()" class="bg-white border-2 border-amber-300 rounded-lg px-2 py-1 text-sm font-bold text-amber-900 focus:outline-none focus:border-amber-500 cursor-pointer transition">
+                        <option value="3">3 張 (暖身)</option>
+                        <option value="5" selected>5 張 (標準)</option>
+                        <option value="7">7 張 (挑戰)</option>
+                        <option value="9">9 張 (專家)</option>
+                    </select>
+                </div>
+
+                <div id="sortControls" class="hidden items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 shadow-sm">
+                    <label class="text-sm font-bold text-slate-700">難度：</label>
+                    <select id="sortDifficultySelect" onchange="initGame()" class="bg-white border-2 border-indigo-300 rounded-lg px-2 py-1 text-sm font-bold text-indigo-900 focus:outline-none focus:border-indigo-500 cursor-pointer transition mr-2">
+                        <option value="easy" selected>單一分類 (12張)</option>
+                        <option value="hard">🔥 雙重混合 (16張)</option>
+                    </select>
+                    <button onclick="initGame()" class="bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-600 hover:to-purple-600 text-white px-4 py-1.5 rounded-xl text-sm font-bold transition-all shadow-md transform active:scale-95 flex items-center gap-2">
+                        <span>🎲</span> 隨機下一關
+                    </button>
+                </div>
+
+                <button onclick="initGame()" class="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition-all shadow-md transform active:scale-95 flex items-center gap-2">
+                    <span>🔄</span> 重新開始
+                </button>
+            </div>
+        </div>
+
+        <div id="gameBoard" class="flex-grow flex flex-col justify-center items-center w-full pb-10 perspective-1000"></div>
+    </main>
+
+    <div id="toastContainer" class="fixed top-20 left-1/2 transform -translate-x-1/2 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+    <div id="confirmModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm hidden z-[110] flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-3xl max-w-sm w-full shadow-2xl overflow-hidden p-6 text-center transform scale-95 transition-transform duration-300">
+            <div class="text-5xl mb-4">⚠️</div>
+            <h3 id="confirmTitle" class="text-xl font-black text-slate-800 mb-2">確認操作</h3>
+            <p id="confirmMessage" class="text-sm font-medium text-slate-600 mb-6">您確定要執行此操作嗎？</p>
+            <div class="flex gap-3 justify-center">
+                <button id="confirmCancelBtn" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-6 py-2.5 rounded-xl text-sm font-bold transition-colors w-full">取消</button>
+                <button id="confirmOkBtn" class="bg-rose-500 hover:bg-rose-600 text-white px-6 py-2.5 rounded-xl text-sm font-bold transition-colors shadow-md w-full">確定</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="funCardModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-[2rem] max-w-sm w-full shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300 flex flex-col items-center text-center p-8 border-4 border-amber-400 relative">
+            <div class="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-amber-400 via-transparent to-transparent"></div>
+            <div id="funCardIcon" class="text-8xl mb-6 animate-bounce drop-shadow-xl relative z-10">🐱</div>
+            <h3 id="funCardTitle" class="text-3xl font-black text-amber-900 mb-3 relative z-10 drop-shadow-sm">調皮小貓</h3>
+            <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl p-4 mb-8 w-full relative z-10">
+                <p id="funCardDesc" class="text-lg font-bold text-rose-600 leading-relaxed">請全桌一起大聲學貓叫<br>「喵～ 喵～ 喵～」！</p>
+            </div>
+            <button onclick="closeFunCardModal()" class="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white px-8 py-4 rounded-2xl text-lg font-black shadow-xl transform active:scale-95 transition-all w-full relative z-10">
+                完成任務！繼續遊戲
+            </button>
+        </div>
+    </div>
+
+    <div id="lessonPlanModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-3xl max-w-5xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300">
+            <div class="bg-gradient-to-r from-amber-700 to-amber-900 text-white px-6 py-5 flex justify-between items-center shadow-md">
+                <h3 class="text-xl font-black flex items-center gap-3"><span class="text-2xl">📖</span> 青春百寶箱 - 帶領指南與遊戲規則</h3>
+                <button onclick="closeLessonPlan()" class="text-white hover:text-amber-200 text-3xl font-bold leading-none transition-colors">&times;</button>
+            </div>
+            <div class="p-6 overflow-y-auto flex-grow text-slate-700 text-sm bg-slate-50">
+                
+                <div class="bg-white p-5 rounded-2xl border border-amber-200 shadow-sm mb-6">
+                    <h4 class="font-black text-amber-900 text-lg mb-4 flex items-center gap-2"><span class="text-xl">🎯</span> 系統設計理念與高齡身心助益</h4>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 text-sm">
+                        <div class="flex gap-3 items-start">
+                            <span class="text-3xl mt-1">🧠</span>
+                            <div>
+                                <strong class="text-amber-800 text-base">認知促進 (延緩退化)</strong><br>
+                                <span class="text-slate-600">透過視覺辨識與短期記憶訓練，刺激長輩大腦神經網絡，有效活化前額葉與海馬迴，延緩失智。</span>
+                            </div>
+                        </div>
+                        <div class="flex gap-3 items-start">
+                            <span class="text-3xl mt-1">🗣️</span>
+                            <div>
+                                <strong class="text-amber-800 text-base">語言與情緒支持</strong><br>
+                                <span class="text-slate-600">懷舊物件能輕易引發共鳴。鼓勵長輩開口分享生命故事，能帶來強烈成就感並降低憂鬱情緒。</span>
+                            </div>
+                        </div>
+                        <div class="flex gap-3 items-start">
+                            <span class="text-3xl mt-1">🤝</span>
+                            <div>
+                                <strong class="text-amber-800 text-base">破冰與社交互動</strong><br>
+                                <span class="text-slate-600">合作討論模式與互動彩蛋設計，能快速打破沉默，創造共同話題，增加良好社交互動。</span>
+                            </div>
+                        </div>
+                        <div class="flex gap-3 items-start">
+                            <span class="text-3xl mt-1">👋</span>
+                            <div>
+                                <strong class="text-amber-800 text-base">輕度肢體活絡</strong><br>
+                                <span class="text-slate-600">結合「拍手、學動物叫、互相搥背」等趣味指令，讓長輩在座位上也能進行輕度肢體活動。</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <h4 class="font-black text-amber-900 text-lg mb-3 px-1 flex items-center gap-2"><span class="text-xl">🎲</span> 各模式遊戲規則與勝負機制</h4>
+                <div class="grid md:grid-cols-2 gap-5">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-amber-300 transition-colors">
+                        <h4 class="font-black text-amber-800 text-base border-b-2 border-amber-100 pb-2 mb-3">1. 經典翻牌 (短期記憶與專注力)</h4>
+                        <p class="text-slate-600 font-medium mb-2">📜 <strong class="text-slate-800">遊戲規則：</strong>每次翻開兩張牌，找相同的圖案。若翻到「趣味指令卡」，需全桌一起完成該動作。</p>
+                        <p class="text-slate-600 font-medium">🏆 <strong class="text-slate-800">勝負判定：</strong>無時間限制與失敗懲罰，翻出所有配對即過關。</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-amber-300 transition-colors">
+                        <h4 class="font-black text-amber-800 text-base border-b-2 border-amber-100 pb-2 mb-3">2. 合作挑戰 (邏輯關聯與社交互動)</h4>
+                        <p class="text-slate-600 font-medium mb-2">📜 <strong class="text-slate-800">遊戲規則：</strong>要找出具有「邏輯關聯」的兩張卡片（如：大茶壺配小茶杯）。鼓勵長輩翻牌前先討論。</p>
+                        <p class="text-slate-600 font-medium">🏆 <strong class="text-slate-800">勝負判定：</strong>成功找出所有關聯配對即獲勝。</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-amber-300 transition-colors">
+                        <h4 class="font-black text-amber-800 text-base border-b-2 border-amber-100 pb-2 mb-3">3. 分類挑戰 (組織與歸納能力)</h4>
+                        <p class="text-slate-600 font-medium mb-2">📜 <strong class="text-slate-800">遊戲規則：</strong>根據畫面提示，從牌陣中點擊符合該分類的所有物品。</p>
+                        <p class="text-slate-600 font-medium">🏆 <strong class="text-slate-800">勝負判定：</strong>點對有綠勾勾，找齊該局所有目標物品即為過關。</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-amber-300 transition-colors">
+                        <h4 class="font-black text-amber-800 text-base border-b-2 border-amber-100 pb-2 mb-3">4. 順序記憶 (序列工作記憶)</h4>
+                        <p class="text-slate-600 font-medium mb-2">📜 <strong class="text-slate-800">遊戲規則：</strong>先記住展示牌的順序，打亂後，需按記憶中的順序依序點擊卡片放回空格。</p>
+                        <p class="text-slate-600 font-medium">🏆 <strong class="text-slate-800">勝負判定：</strong>選錯會震動提示，成功復原所有順序即過關。</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-amber-300 transition-colors md:col-span-2">
+                        <h4 class="font-black text-indigo-800 text-base border-b-2 border-indigo-100 pb-2 mb-3">5. 雙人對戰收牌 (輪流翻牌與收牌得分)</h4>
+                        <p class="text-slate-600 font-medium mb-2">📜 <strong class="text-slate-800">遊戲規則：</strong>兩人輪流翻牌。翻對一組即可將該組卡牌<strong>「收回自己專屬的收牌區」</strong>並獲得額外一次翻牌機會；若翻錯則換對方。</p>
+                        <p class="text-slate-600 font-medium">🏆 <strong class="text-slate-800">勝負判定：</strong>當所有牌都被收完後，統計誰收到的卡牌張數最多即為贏家！</p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white px-6 py-4 border-t border-slate-200 flex justify-end">
+                <button onclick="closeLessonPlan()" class="bg-slate-800 hover:bg-slate-900 text-white px-8 py-3 rounded-xl font-bold shadow transition-colors">我已了解，開始活動</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="editorModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-3xl max-w-5xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300">
+            <div class="bg-gradient-to-r from-amber-700 to-amber-900 text-white px-6 py-4 flex justify-between items-center">
+                <h3 class="text-xl font-black flex items-center gap-2"><span>✏️</span> 牌卡編輯與設計工坊</h3>
+                <button onclick="closeEditor()" class="text-white hover:text-amber-200 text-3xl font-bold transition-colors">&times;</button>
+            </div>
+            <div class="p-6 overflow-y-auto flex-grow space-y-6 bg-slate-50">
+                
+                <div class="bg-white p-5 rounded-2xl border border-amber-200 shadow-sm flex flex-col gap-4">
+                    <div class="flex justify-between items-center border-b border-amber-100 pb-2">
+                        <h4 class="font-black text-amber-900 flex items-center gap-2"><span class="text-lg">🎨</span> 自訂牌卡背面與列印格式</h4>
+                        <div class="flex gap-2">
+                            <button onclick="openAddCardModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 rounded-xl text-sm font-bold transition-colors shadow-sm">➕ 新增卡片</button>
+                            <button onclick="resetDefaultDeck()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-1.5 rounded-xl text-sm font-bold transition-colors shadow-sm">🗑️ 恢復預設牌庫</button>
+                            <button onclick="printCards()" class="bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-600 text-white px-4 py-1.5 rounded-xl text-sm font-bold shadow-md transition-all">🖨️ 開始列印</button>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">背面文字</label>
+                            <input type="text" id="cbText" onchange="updateDesignSettings()" class="w-full border-2 border-slate-200 rounded-lg px-3 py-1.5 text-sm font-bold text-amber-900 focus:border-amber-400 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">圖示(Emoji)</label>
+                            <input type="text" id="cbIcon" onchange="updateDesignSettings()" class="w-full border-2 border-slate-200 rounded-lg px-3 py-1.5 text-sm text-center focus:border-amber-400 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">主色調</label>
+                            <input type="color" id="cbColor" onchange="updateDesignSettings()" class="w-full h-[34px] cursor-pointer border-0 rounded-lg bg-slate-50">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">背景圖案</label>
+                            <select id="cbPattern" onchange="updateDesignSettings()" class="w-full border-2 border-slate-200 rounded-lg px-3 py-1.5 text-sm font-bold text-slate-700 focus:border-amber-400 focus:outline-none">
+                                <option value="gradient">經典漸層</option>
+                                <option value="solid">純色背景</option>
+                                <option value="dots">普普圓點</option>
+                                <option value="stripes">復古條紋</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 md:grid-cols-3 gap-4 border-t border-slate-100 pt-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">列印尺寸</label>
+                            <select id="printSize" onchange="updateDesignSettings()" class="w-full border-2 border-slate-200 rounded-lg px-3 py-1.5 text-sm font-bold focus:border-indigo-400 focus:outline-none">
+                                <option value="poker">標準卡 (63x88mm)</option>
+                                <option value="large">大型卡 (80x120mm)</option>
+                                <option value="square">正方卡 (85x85mm)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">列印邊框</label>
+                            <select id="printBorderStyle" onchange="updateDesignSettings()" class="w-full border-2 border-slate-200 rounded-lg px-3 py-1.5 text-sm font-bold focus:border-indigo-400 focus:outline-none">
+                                <option value="dashed">虛線 (適合剪裁)</option>
+                                <option value="solid">實線</option>
+                                <option value="none">無邊框</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">邊框顏色</label>
+                            <input type="color" id="printBorderColor" onchange="updateDesignSettings()" class="w-full h-[34px] cursor-pointer border-0 rounded-lg bg-slate-50">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="border border-slate-200 rounded-2xl overflow-hidden shadow-sm bg-white">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                            <tr>
+                                <th class="p-4 w-16 text-center">圖示</th>
+                                <th class="p-4 w-36">名稱</th>
+                                <th class="p-4 w-32">分類標籤</th>
+                                <th class="p-4">懷舊引導與故事</th>
+                                <th class="p-4 w-32 text-right">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="editorTableBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="bg-white px-6 py-4 border-t border-slate-200 flex justify-end">
+                <button onclick="closeEditor()" class="bg-slate-800 hover:bg-slate-900 text-white px-8 py-3 rounded-xl font-bold shadow transition-colors">儲存並關閉</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="singleCardModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-[60] flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300">
+            <div class="bg-gradient-to-r from-emerald-600 to-emerald-800 text-white px-6 py-4 flex justify-between items-center shadow-md">
+                <h3 id="singleCardModalTitle" class="text-xl font-black">新增牌卡</h3>
+                <button onclick="closeSingleCardModal()" class="text-white hover:text-emerald-200 text-3xl font-bold transition-colors">&times;</button>
+            </div>
+            <div class="p-6 space-y-4 bg-slate-50">
+                <input type="hidden" id="editCardId">
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">表情符號 / 圖示 (Emoji)：</label>
+                    <input type="text" id="cardIconInput" placeholder="例如：📻" class="w-full border-2 border-emerald-300 rounded-xl px-4 py-2 text-2xl focus:outline-none focus:border-emerald-500 transition-colors">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">卡片名稱：</label>
+                    <input type="text" id="cardNameInput" placeholder="例如：古早收音機" class="w-full border-2 border-emerald-300 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-emerald-500 transition-colors">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">分類標籤：</label>
+                    <input type="text" id="cardCategoryInput" placeholder="例如：家電通訊" class="w-full border-2 border-emerald-300 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-emerald-500 transition-colors">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">懷舊引導與故事：</label>
+                    <textarea id="cardDescInput" rows="3" placeholder="請填寫介紹或引導長輩的問題..." class="w-full border-2 border-emerald-300 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-emerald-500 transition-colors"></textarea>
+                </div>
+            </div>
+            <div class="bg-white px-6 py-4 border-t border-slate-200 flex justify-end gap-3">
+                <button onclick="closeSingleCardModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-5 py-2.5 rounded-xl text-sm font-bold transition-colors">取消</button>
+                <button onclick="saveSingleCard()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-md transition-colors">儲存牌卡</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isAudioInitialized = false;
+        let synth, popSynth, errorSynth, winSynth;
+
+        function initAudio() {
+            if (isAudioInitialized) return;
+            try {
+                synth = new Tone.PolySynth(Tone.Synth, { oscillator: { type: "sine" }, envelope: { attack: 0.01, decay: 0.1, sustain: 0.1, release: 0.5 } }).toDestination();
+                synth.volume.value = -10;
+                popSynth = new Tone.PolySynth(Tone.AMSynth, { harmonicity: 2.5, oscillator: { type: "triangle" }, envelope: { attack: 0.05, decay: 0.2, sustain: 0.2, release: 1 } }).toDestination();
+                popSynth.volume.value = -5;
+                errorSynth = new Tone.MembraneSynth({ pitchDecay: 0.05, octaves: 2, oscillator: { type: "sine" }, envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.2 } }).toDestination();
+                errorSynth.volume.value = -10;
+                winSynth = new Tone.PolySynth(Tone.Synth, { oscillator: { type: "triangle" }, envelope: { attack: 0.05, decay: 0.1, sustain: 0.4, release: 1.5 } }).toDestination();
+                winSynth.volume.value = -8;
+                isAudioInitialized = true;
+            } catch (e) {
+                console.warn("Audio disabled.");
+            }
+        }
+
+        document.body.addEventListener('click', () => {
+            if (window.Tone && Tone.context.state !== 'running') Tone.context.resume();
+            initAudio();
+        }, { once: true });
+
+        const playSound = {
+            flip: () => { if(isAudioInitialized && synth) synth.triggerAttackRelease(["C5"], "16n"); },
+            match: () => { if(isAudioInitialized && popSynth) popSynth.triggerAttackRelease(["E5", "G5", "C6"], "8n"); },
+            fail: () => { if(isAudioInitialized && errorSynth) errorSynth.triggerAttackRelease("C2", "8n"); },
+            win: () => { if(isAudioInitialized && winSynth) winSynth.triggerAttackRelease(["C4", "E4", "G4", "C5"], "2n"); },
+            pop: () => { if(isAudioInitialized && popSynth) popSynth.triggerAttackRelease("G5", "32n"); }
+        };
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            if(!container) return;
+            const toast = document.createElement('div');
+            const colors = { info: 'bg-slate-800', success: 'bg-emerald-600', error: 'bg-rose-600' };
+            toast.className = `${colors[type]} text-white px-6 py-3 rounded-full shadow-2xl font-bold text-sm transform transition-all duration-300 translate-y-[-20px] opacity-0 flex items-center gap-2`;
+            toast.innerHTML = type === 'success' ? `<span>✨</span> ${message}` : message;
+            container.appendChild(toast);
+            
+            requestAnimationFrame(() => toast.classList.remove('translate-y-[-20px]', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('translate-y-[-20px]', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function customConfirm(message, onConfirm) {
+            const modal = document.getElementById('confirmModal');
+            if(!modal) return;
+            document.getElementById('confirmMessage').textContent = message;
+            modal.classList.remove('hidden');
+            requestAnimationFrame(() => { 
+                modal.classList.remove('opacity-0'); 
+                modal.querySelector('div').classList.remove('scale-95'); 
+            });
+            
+            const close = () => {
+                modal.classList.add('opacity-0'); 
+                modal.querySelector('div').classList.add('scale-95');
+                setTimeout(() => modal.classList.add('hidden'), 300);
+            };
+            
+            document.getElementById('confirmOkBtn').onclick = () => { close(); onConfirm(); };
+            document.getElementById('confirmCancelBtn').onclick = close;
+        }
+
+        function openModal(id) {
+            const modal = document.getElementById(id);
+            if(!modal) return;
+            modal.classList.remove('hidden');
+            requestAnimationFrame(() => { 
+                modal.classList.remove('opacity-0'); 
+                modal.querySelector('div').classList.remove('scale-95'); 
+            });
+        }
+
+        function closeModal(id) {
+            const modal = document.getElementById(id);
+            if(!modal) return;
+            modal.classList.add('opacity-0');
+            modal.querySelector('div').classList.add('scale-95');
+            setTimeout(() => modal.classList.add('hidden'), 300);
+        }
+
+        const defaultDeck = [
+            { id: 1, icon: "📻", name: "真空管收音機", category: "家電通訊", desc: "以前全家圍在一起聽廣播劇和老歌的時光。" },
+            { id: 2, icon: "☎️", name: "轉盤電話", category: "家電通訊", desc: "手指伸進洞裡轉，還要等它慢慢轉回來的紅色電話。" },
+            { id: 3, icon: "📺", name: "黑白電視機", category: "家電通訊", desc: "要拉天線喬角度，畫面上還有雪花雜訊的老電視。" },
+            { id: 4, icon: "🍲", name: "大同電鍋", category: "家電通訊", desc: "煮飯、燉湯、熱菜，家家戶戶廚房的萬能神器。" },
+            { id: 5, icon: "🪡", name: "阿嬤縫紉機", category: "生活日用", desc: "腳踏式的裁縫車，縫補了一家大小的衣服。" },
+            { id: 6, icon: "🧮", name: "木製老算盤", category: "生活日用", desc: "劈啪作響的算盤聲，是以前雜貨店結帳的記憶。" },
+            { id: 7, icon: "🧵", name: "彩色線軸", category: "生活日用", desc: "各種顏色的線軸，搭配縫紉機是修補衣物的好幫手。" },
+            { id: 8, icon: "📜", name: "泛黃記帳本", category: "生活日用", desc: "密密麻麻寫滿賒帳與收入的手寫帳本。" },
+            { id: 9, icon: "📝", name: "厚重電話簿", category: "生活日用", desc: "厚厚一本黃頁，找親戚朋友號碼全靠它。" },
+            { id: 10, icon: "🧴", name: "明星花露水", category: "生活日用", desc: "綠色玻璃瓶裝，阿嬤梳妝台上最經典的香氣。" },
+            { id: 11, icon: "🩴", name: "經典藍白拖", category: "生活日用", desc: "台灣最道地的居家拖鞋，耐穿又防滑。" },
+            { id: 12, icon: "🛍️", name: "台灣茄芷袋", category: "生活日用", desc: "紅白藍相間的網狀袋，去市場買菜最實用。" },
+            { id: 13, icon: "🎶", name: "黑膠唱片", category: "休閒童玩", desc: "放上唱盤，充滿雜音卻溫暖的音樂流瀉而出。" },
+            { id: 14, icon: "🃏", name: "紙牌尪仔標", category: "休閒童玩", desc: "小時候跟朋友在地上互拍輸贏的圓形紙牌。" },
+            { id: 15, icon: "🔮", name: "彩色玻璃彈珠", category: "休閒童玩", desc: "口袋裡總是裝滿幾顆，跟鄰居在泥土地上彈著玩。" },
+            { id: 16, icon: "🌀", name: "木打陀螺", category: "休閒童玩", desc: "用繩子纏繞後用力拋出，看誰轉得久的木製玩具。" },
+            { id: 17, icon: "🍵", name: "陶瓷大茶壺", category: "飲食與器皿", desc: "樹下奉茶的陶瓷大茶壺，充滿濃厚的人情味。" },
+            { id: 18, icon: "🫖", name: "小陶杯", category: "飲食與器皿", desc: "阿公泡老人茶必備的精緻小陶杯。" },
+            { id: 19, icon: "🍬", name: "柑仔糖", category: "飲食與器皿", desc: "雜貨店玻璃罐裡，裹著糖粉的彩色糖果。" },
+            { id: 20, icon: "🍡", name: "糖葫蘆", category: "飲食與器皿", desc: "廟會夜市最受歡迎的紅色甜蜜點心。" },
+            { id: 21, icon: "🥣", name: "熱麵茶粉", category: "飲食與器皿", desc: "熱水沖泡後濃稠香甜，是冬天最暖胃的點心。" },
+            { id: 22, icon: "🍾", name: "彈珠汽水", category: "飲食與器皿", desc: "用力把彈珠壓下去，噗哧一聲，是夏天最清涼的記憶。" },
+            { id: 23, icon: "🍚", name: "冒煙白飯", category: "飲食與器皿", desc: "用大同電鍋剛煮好，香噴噴的白米飯，是每餐活力的來源。" },
+            { id: 24, icon: "🚲", name: "二八鐵馬", category: "交通工具", desc: "載貨、載人，耐操好用的黑色老腳踏車。" },
+            { id: 25, icon: "🚂", name: "平快火車", category: "交通工具", desc: "可以打開窗戶吹風，綠色皮椅的慢車。" },
+            { id: 26, icon: "🛵", name: "老偉士牌", category: "交通工具", desc: "爸爸騎著載全家出遊，帥氣的打檔機車。" }
+        ];
+
+        const coopPairs = [[1, 13], [2, 9], [4, 23], [17, 18], [5, 7], [6, 8]];
+
+        const funCards = [
+            { isFun: true, id: 'fun_cat', icon: "🐱", name: "調皮小貓", action: "學貓叫 🐱", desc: "請全桌一起大聲學貓叫<br>「喵～喵～喵～」！", speech: "調皮小貓！請全桌一起大聲學貓叫，喵！喵！喵！", bgColor: "bg-rose-50" },
+            { isFun: true, id: 'fun_dog', icon: "🐕", name: "忠心小狗", action: "學狗叫 🐕", desc: "請全桌一起大聲學狗叫<br>「汪！汪！汪！」！", speech: "忠心小狗！請全桌一起大聲學狗叫，汪！汪！汪！", bgColor: "bg-orange-50" },
+            { isFun: true, id: 'fun_clap', icon: "👏", name: "活力拍手", action: "拍拍手 👏", desc: "請大家一起跟著節奏<br>用力拍手三下！", speech: "活力拍手！請大家一起跟著節奏，用力拍手三下！啪！啪！啪！", bgColor: "bg-teal-50" },
+            { isFun: true, id: 'fun_massage', icon: "💆", name: "互相搥背", action: "搥搥背 💆", desc: "請幫坐在你旁邊的夥伴<br>輕輕搥搥背！", speech: "互相搥背！請幫坐在您旁邊的夥伴，輕輕的搥搥背！", bgColor: "bg-purple-50" },
+            { isFun: true, id: 'fun_laugh', icon: "😂", name: "開心大笑", action: "大聲笑 😂", desc: "請全桌一起看著彼此<br>大笑三聲「哈！哈！哈！」", speech: "開心大笑！請全桌一起看著彼此，大笑三聲，哈！哈！哈！", bgColor: "bg-yellow-50" }
+        ];
+
+        let currentDeck = JSON.parse(localStorage.getItem('youth_chest_deck')) || [...defaultDeck];
+        let cardBackConfig = JSON.parse(localStorage.getItem('youth_chest_card_back_config')) || { text: "青春百寶箱", icon: "🎴", bgColor: "#b45309", pattern: "gradient" };
+        let printSettings = JSON.parse(localStorage.getItem('youth_chest_print_settings')) || { size: 'poker', borderStyle: 'dashed', borderColor: '#fbbf24' };
+
+        let currentMode = 'classic';
+        let matchCount = 0, lockBoard = false, firstCard = null, secondCard = null, turnTimeout = null;
+
+        // 雙人對戰收牌模式狀態
+        let scorePlayerA = 0, scorePlayerB = 0;
+        let versusTurn = 'playerA'; // 'playerA' 或 'playerB'
+        let vFirstCard = null, vSecondCard = null, vLockBoard = false, vTimeout = null;
+
+        window.onload = () => {
+            const setSafeValue = (id, value) => {
+                const el = document.getElementById(id);
+                if (el) el.value = value;
+            };
+
+            setSafeValue('cbText', cardBackConfig.text);
+            setSafeValue('cbIcon', cardBackConfig.icon);
+            setSafeValue('cbColor', cardBackConfig.bgColor);
+            setSafeValue('cbPattern', cardBackConfig.pattern);
+            setSafeValue('printSize', printSettings.size);
+            setSafeValue('printBorderStyle', printSettings.borderStyle);
+            setSafeValue('printBorderColor', printSettings.borderColor);
+            
+            initGame();
+        };
+
+        function getCardBackStyle() {
+            const c = cardBackConfig.bgColor;
+            const p = cardBackConfig.pattern;
+            let style = `background-color: ${c}; `;
+            if (p === 'gradient') style += `background-image: linear-gradient(135deg, ${c} 0%, rgba(0,0,0,0.4) 100%);`;
+            else if (p === 'dots') style += `background-image: radial-gradient(rgba(255,255,255,0.3) 2px, transparent 2px); background-size: 16px 16px;`;
+            else if (p === 'stripes') style += `background-image: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(255,255,255,0.15) 10px, rgba(255,255,255,0.15) 20px);`;
+            style += ` box-shadow: inset 0 0 12px rgba(0,0,0,0.4); border-color: rgba(0,0,0,0.25);`;
+            return style;
+        }
+
+        function updateDesignSettings() {
+            cardBackConfig.text = document.getElementById('cbText')?.value || "青春百寶箱";
+            cardBackConfig.icon = document.getElementById('cbIcon')?.value || "🎴";
+            cardBackConfig.bgColor = document.getElementById('cbColor')?.value || '#b45309';
+            cardBackConfig.pattern = document.getElementById('cbPattern')?.value || 'gradient';
+            
+            printSettings.size = document.getElementById('printSize')?.value || 'poker';
+            printSettings.borderStyle = document.getElementById('printBorderStyle')?.value || 'dashed';
+            printSettings.borderColor = document.getElementById('printBorderColor')?.value || '#fbbf24';
+
+            localStorage.setItem('youth_chest_card_back_config', JSON.stringify(cardBackConfig));
+            localStorage.setItem('youth_chest_print_settings', JSON.stringify(printSettings));
+            showToast("設計設定已儲存更新！", "success");
+            initGame(); 
+        }
+
+        function switchMode(mode) {
+            currentMode = mode;
+            playSound.pop();
+            
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if(btn.dataset.mode === mode) {
+                    btn.className = "nav-btn px-4 py-2 rounded-xl text-sm font-bold transition-all duration-300 transform active:scale-95 bg-amber-500 text-amber-950 shadow-md border-b-4 border-amber-600";
+                } else {
+                    btn.className = "nav-btn px-4 py-2 rounded-xl text-sm font-bold transition-all duration-300 transform active:scale-95 hover:bg-amber-600 border-b-4 border-transparent hover:border-amber-700 text-white";
+                }
+            });
+
+            document.getElementById('scoreBoard').style.display = mode === 'versus' ? 'none' : 'flex';
+            document.getElementById('versusScoreBoard').classList.toggle('hidden', mode !== 'versus');
+            document.getElementById('versusScoreBoard').classList.toggle('flex', mode === 'versus');
+
+            document.getElementById('memoryControls').classList.toggle('hidden', mode !== 'memory');
+            document.getElementById('memoryControls').classList.toggle('flex', mode === 'memory');
+            document.getElementById('sortControls').classList.toggle('hidden', mode !== 'sort');
+            document.getElementById('sortControls').classList.toggle('flex', mode === 'sort');
+
+            initGame();
+        }
+
+        function initGame() {
+            if (turnTimeout) { clearTimeout(turnTimeout); turnTimeout = null; }
+            if (vTimeout) { clearTimeout(vTimeout); vTimeout = null; }
+            matchCount = 0; lockBoard = false; firstCard = null; secondCard = null;
+            vFirstCard = null; vSecondCard = null; vLockBoard = false;
+            document.getElementById('matchVal').textContent = "0";
+            
+            const board = document.getElementById('gameBoard');
+            board.innerHTML = '';
+            board.classList.remove('animate-pop-in');
+            void board.offsetWidth;
+            board.classList.add('animate-pop-in');
+
+            if (currentMode === 'classic') setupClassicGame();
+            else if (currentMode === 'coop') setupCoopGame();
+            else if (currentMode === 'story') setupStoryGame();
+            else if (currentMode === 'sort') setupSortGame();
+            else if (currentMode === 'memory') setupMemoryGame();
+            else if (currentMode === 'versus') setupVersusGame();
+        }
+
+        function setupClassicGame() {
+            document.getElementById('modeTitle').textContent = '經典翻牌配對';
+            document.getElementById('modeHintText').textContent = '找出兩張一模一樣的卡片！(內含驚喜彩蛋)';
+
+            let normalPool = [...currentDeck].sort(() => 0.5 - Math.random()).slice(0, 6);
+            let selectedFunCards = [...funCards].sort(() => 0.5 - Math.random()).slice(0, 2);
+            let deckPairs = [...normalPool, ...selectedFunCards, ...normalPool, ...selectedFunCards].sort(() => 0.5 - Math.random());
+
+            renderCardGrid(deckPairs, checkClassicMatch);
+        }
+
+        function checkClassicMatch() {
+            if (!firstCard || !secondCard || !firstCard.dataset || !secondCard.dataset) { resetTurn(); return; }
+            let isMatch = firstCard.dataset.id === secondCard.dataset.id;
+            if (isMatch) {
+                let isFun = firstCard.dataset.isFun === "true";
+                let funId = firstCard.dataset.id;
+                handleMatchSuccess(firstCard, secondCard);
+                if (isFun) setTimeout(() => triggerFunCardAction(funId), 400);
+            } else {
+                handleMatchFail(firstCard, secondCard);
+            }
+        }
+
+        function setupCoopGame() {
+            document.getElementById('modeTitle').textContent = '合作關聯挑戰';
+            document.getElementById('modeHintText').textContent = '找出具有「邏輯關聯」的兩張卡片 (如：大茶壺配小茶杯)！';
+
+            let selectedPairs = [...coopPairs].sort(() => 0.5 - Math.random()).slice(0, 6);
+            let playDeck = [];
+            
+            selectedPairs.forEach(pairIds => {
+                let cardA = currentDeck.find(c => c.id === pairIds[0]);
+                let cardB = currentDeck.find(c => c.id === pairIds[1]);
+                if(cardA && cardB) {
+                    playDeck.push({ ...cardA, matchGroup: pairIds.join('-') });
+                    playDeck.push({ ...cardB, matchGroup: pairIds.join('-') });
+                }
+            });
+
+            let selectedFunCards = [...funCards].sort(() => 0.5 - Math.random()).slice(0, 2);
+            selectedFunCards.forEach(fun => {
+                playDeck.push({ ...fun, matchGroup: fun.id });
+                playDeck.push({ ...fun, matchGroup: fun.id });
+            });
+
+            playDeck.sort(() => 0.5 - Math.random());
+            renderCardGrid(playDeck, checkCoopMatch);
+        }
+
+        function checkCoopMatch() {
+            if (!firstCard || !secondCard || !firstCard.dataset || !secondCard.dataset) { resetTurn(); return; }
+            let isMatch = firstCard.dataset.matchGroup === secondCard.dataset.matchGroup;
+            if (isMatch) {
+                let isFun = firstCard.dataset.isFun === "true";
+                let funId = firstCard.dataset.id;
+                handleMatchSuccess(firstCard, secondCard);
+                if (isFun) setTimeout(() => triggerFunCardAction(funId), 400);
+            } else {
+                handleMatchFail(firstCard, secondCard);
+            }
+        }
+
+        function renderCardGrid(deck, matchLogicFn) {
+            const board = document.getElementById('gameBoard');
+            const gridDiv = document.createElement('div');
+            gridDiv.className = "grid grid-cols-4 gap-3 md:gap-4 max-w-4xl w-full mx-auto p-4";
+            
+            deck.forEach(card => {
+                const cardEl = document.createElement('div');
+                cardEl.className = "relative h-32 md:h-44 cursor-pointer perspective-1000 group";
+                cardEl.dataset.id = card.id;
+                cardEl.dataset.matchGroup = card.matchGroup || card.id;
+                cardEl.dataset.isFun = card.isFun ? "true" : "false";
+
+                const faceBg = card.isFun ? card.bgColor : 'bg-white';
+                const faceBorder = card.isFun ? 'border-rose-400' : 'border-amber-300';
+                const textColor = card.isFun ? 'text-rose-700' : 'text-amber-900';
+                const actionHtml = card.isFun ? `<span class="text-[10px] md:text-xs font-bold bg-white/80 px-2 py-0.5 rounded-full mt-1 border ${faceBorder}">${card.action}</span>` : '';
+                const backStyle = getCardBackStyle();
+
+                cardEl.innerHTML = `
+                    <div class="w-full h-full relative transform-style-3d transition-transform duration-300 rounded-[1.25rem] card-inner shadow-md group-hover:shadow-xl group-hover:-translate-y-1">
+                        <div class="absolute inset-0 rounded-[1.25rem] flex flex-col items-center justify-center p-2 backface-hidden border-[3px]" style="${backStyle}">
+                            <span class="text-3xl md:text-4xl mb-1 md:mb-2 drop-shadow-md">${cardBackConfig.icon}</span>
+                            <span class="text-[10px] md:text-sm font-black tracking-widest text-white/90 drop-shadow">${cardBackConfig.text}</span>
+                        </div>
+                        <div class="absolute inset-0 ${faceBg} rounded-[1.25rem] flex flex-col items-center justify-center p-1 md:p-2 backface-hidden rotate-y-180 border-[3px] md:border-4 ${faceBorder} shadow-inner">
+                            <span class="text-4xl md:text-6xl mb-1 md:mb-2 drop-shadow-sm filter transition-transform hover:scale-110">${card.icon}</span>
+                            <span class="text-xs md:text-base font-black ${textColor} text-center leading-tight">${card.name}</span>
+                            ${actionHtml}
+                        </div>
+                    </div>
+                `;
+
+                cardEl.addEventListener('click', () => {
+                    if (lockBoard || cardEl === firstCard || cardEl.classList.contains('matched')) return;
+                    playSound.flip();
+                    const inner = cardEl.querySelector('.card-inner');
+                    if (inner) {
+                        inner.classList.add('rotate-y-180');
+                        inner.classList.remove('group-hover:-translate-y-1');
+                    }
+                    if (!firstCard) { firstCard = cardEl; return; }
+                    secondCard = cardEl; lockBoard = true;
+                    matchLogicFn();
+                });
+                gridDiv.appendChild(cardEl);
+            });
+            board.appendChild(gridDiv);
+        }
+
+        function handleMatchSuccess(f, s) {
+            matchCount++; playSound.match();
+            
+            const mVal = document.getElementById('matchVal');
+            mVal.textContent = matchCount; mVal.classList.add('scale-150', 'text-emerald-500');
+            setTimeout(() => mVal.classList.remove('scale-150', 'text-emerald-500'), 300);
+
+            if (f && s) {
+                f.classList.add('matched'); s.classList.add('matched');
+                [f, s].forEach(card => {
+                    const face = card.querySelector('.rotate-y-180');
+                    if (face) {
+                        face.classList.remove('border-amber-300', 'bg-white');
+                        face.classList.add('border-emerald-400', 'bg-emerald-50');
+                        face.innerHTML += `<div class="absolute inset-0 bg-emerald-400/20 rounded-[1.25rem] animate-pulse"></div>`;
+                    }
+                });
+            }
+            resetTurn();
+            
+            const totalPairs = document.querySelectorAll('.perspective-1000').length / 2;
+            if (matchCount === totalPairs) {
+                setTimeout(() => {
+                    playSound.win(); confetti({ particleCount: 200, spread: 100, origin: { y: 0.5 }, zIndex: 100 });
+                    showToast("太棒了！挑戰成功！", "success");
+                }, 500);
+            }
+        }
+
+        function handleMatchFail(f, s) {
+            lockBoard = true; playSound.fail();
+            if (f && s) {
+                [f, s].forEach(card => {
+                    const face = card.querySelector('.rotate-y-180');
+                    if (face) face.classList.add('bg-rose-50', 'border-rose-400');
+                    card.classList.add('animate-shake');
+                });
+            }
+
+            turnTimeout = setTimeout(() => {
+                if (f && s) {
+                    [f, s].forEach(card => {
+                        card.classList.remove('animate-shake');
+                        const inner = card.querySelector('.card-inner');
+                        const face = card.querySelector('.rotate-y-180');
+                        if (inner) {
+                            inner.classList.remove('rotate-y-180');
+                            inner.classList.add('group-hover:-translate-y-1');
+                        }
+                        if (face) face.classList.remove('bg-rose-50', 'border-rose-400');
+                    });
+                }
+                resetTurn();
+            }, 1000);
+        }
+
+        function resetTurn() { firstCard = null; secondCard = null; lockBoard = false; }
+
+        function triggerFunCardAction(id) {
+            const fun = funCards.find(f => f.id === id);
+            if(!fun) return;
+            playSound.win();
+            document.getElementById('funCardIcon').textContent = fun.icon;
+            document.getElementById('funCardTitle').textContent = fun.name;
+            document.getElementById('funCardDesc').innerHTML = fun.desc;
+            
+            openModal('funCardModal');
+            confetti({ particleCount: 80, spread: 70, colors: ['#f43f5e', '#fbbf24', '#34d399'], zIndex: 200 });
+            
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const msg = new SpeechSynthesisUtterance(fun.speech);
+                msg.lang = 'zh-TW'; msg.rate = 0.85; msg.pitch = 1.2;
+                window.speechSynthesis.speak(msg);
+            }
+        }
+        function closeFunCardModal() { closeModal('funCardModal'); }
+
+        function setupStoryGame() {
+            document.getElementById('modeTitle').textContent = '懷舊故事分享';
+            document.getElementById('modeHintText').textContent = '點擊卡片，引導長輩分享當年的回憶與故事。';
+
+            const board = document.getElementById('gameBoard');
+            const gridDiv = document.createElement('div');
+            gridDiv.className = "grid grid-cols-2 sm:grid-cols-4 gap-6 max-w-5xl w-full p-4";
+            const backStyle = getCardBackStyle();
+
+            currentDeck.forEach(card => {
+                const cardEl = document.createElement('div');
+                cardEl.className = "relative h-56 cursor-pointer perspective-1000 group";
+                cardEl.innerHTML = `
+                    <div class="w-full h-full relative transform-style-3d transition-transform duration-300 rounded-[1.25rem] shadow-md group-hover:shadow-xl group-hover:-translate-y-1 card-inner">
+                        <div class="absolute inset-0 rounded-[1.25rem] flex flex-col items-center justify-center p-4 backface-hidden border-[3px] pointer-events-none" style="${backStyle}">
+                            <span class="text-5xl mb-2 drop-shadow-md">${cardBackConfig.icon}</span>
+                            <span class="text-base font-black tracking-widest text-white/90 drop-shadow mb-3">${cardBackConfig.text}</span>
+                            <div class="mt-auto bg-black/30 px-3 py-1.5 rounded-full text-xs font-bold text-white border border-white/20 flex items-center gap-1">
+                                <span class="animate-bounce">👆</span> 點擊翻閱故事
+                            </div>
+                        </div>
+                        <div class="absolute inset-0 bg-white rounded-[1.25rem] flex flex-col items-center justify-start p-4 backface-hidden rotate-y-180 border-[3px] border-amber-300 shadow-inner overflow-hidden pointer-events-none">
+                            <span class="text-5xl mb-2 drop-shadow-sm">${card.icon}</span>
+                            <h3 class="text-lg font-black text-amber-900 mb-2 border-b-2 border-amber-100 pb-1 w-full text-center">${card.name}</h3>
+                            <p class="text-sm text-slate-700 leading-snug font-bold text-left w-full">${card.desc}</p>
+                            <span class="absolute -bottom-4 -right-4 text-6xl opacity-5 filter blur-[1px]">${card.icon}</span>
+                        </div>
+                    </div>
+                `;
+                cardEl.addEventListener('click', (e) => {
+                    e.preventDefault(); playSound.flip();
+                    const inner = cardEl.querySelector('.card-inner');
+                    inner.classList.contains('rotate-y-180') ? inner.classList.remove('rotate-y-180') : inner.classList.add('rotate-y-180');
+                });
+                gridDiv.appendChild(cardEl);
+            });
+            board.appendChild(gridDiv);
+        }
+
+        function setupSortGame() {
+            document.getElementById('modeTitle').textContent = '實體物件分類挑戰';
+            const diff = document.getElementById('sortDifficultySelect').value;
+            const allCats = [...new Set(currentDeck.map(c => c.category))];
+            let shuffledCats = [...allCats].sort(() => 0.5 - Math.random());
+            
+            let targets = []; let totalDraw = 12;
+            if (diff === 'hard' && allCats.length >= 2) {
+                targets = [shuffledCats[0], shuffledCats[1]]; totalDraw = 16;
+                document.getElementById('modeHintText').innerHTML = `難度 : 雙重混合！找出屬於 <strong class="text-indigo-600">【${targets[0]}】</strong> 或 <strong class="text-purple-600">【${targets[1]}】</strong> 的物品！`;
+            } else {
+                targets = [shuffledCats[0]]; totalDraw = 12;
+                document.getElementById('modeHintText').innerHTML = `請點擊畫面上所有屬於 <strong class="text-amber-700">【${targets[0]}】</strong> 的物品！`;
+            }
+            
+            let playItems = [];
+            targets.forEach(t => {
+                let catCards = currentDeck.filter(c => c.category === t).sort(() => 0.5 - Math.random());
+                playItems.push(...catCards.slice(0, Math.min(4, catCards.length)));
+            });
+            
+            let remainingDeck = currentDeck.filter(c => !playItems.find(p => p.id === c.id)).sort(() => 0.5 - Math.random());
+            let fillCount = totalDraw - playItems.length;
+            if (fillCount > 0) playItems.push(...remainingDeck.slice(0, fillCount));
+            playItems = playItems.sort(() => 0.5 - Math.random());
+            
+            let targetCount = playItems.filter(c => targets.includes(c.category)).length;
+            let foundCount = 0;
+
+            const baseHint = document.getElementById('modeHintText').innerHTML;
+            document.getElementById('modeHintText').innerHTML = `${baseHint} (進度: 0 / ${targetCount})`;
+            document.getElementById('matchVal').textContent = targetCount === 0 ? "無目標" : "0";
+
+            const board = document.getElementById('gameBoard');
+            const gridDiv = document.createElement('div');
+            gridDiv.className = diff === 'hard' ? "grid grid-cols-4 gap-5 max-w-5xl w-full p-4" : "grid grid-cols-3 sm:grid-cols-4 gap-5 max-w-4xl w-full p-4";
+
+            playItems.forEach(card => {
+                const cardEl = document.createElement('div');
+                cardEl.className = "bg-white border-[3px] border-slate-200 rounded-2xl p-4 flex flex-col items-center justify-center shadow-sm cursor-pointer hover:border-amber-400 hover:shadow-lg transition-all duration-300 transform hover:-translate-y-1 h-36 md:h-40 relative overflow-hidden";
+                cardEl.innerHTML = `<span class="text-5xl mb-3 drop-shadow-sm transition-transform duration-300 card-icon">${card.icon}</span><span class="text-sm font-black text-slate-700">${card.name}</span>`;
+
+                cardEl.addEventListener('click', () => {
+                    if (cardEl.classList.contains('pointer-events-none')) return;
+                    if (targets.includes(card.category)) {
+                        playSound.match();
+                        cardEl.classList.add('bg-emerald-50', 'border-emerald-500', 'pointer-events-none', 'shadow-md');
+                        cardEl.classList.remove('hover:-translate-y-1', 'hover:border-amber-400');
+                        cardEl.querySelector('.card-icon').classList.add('scale-110');
+                        cardEl.innerHTML += `<div class="absolute inset-0 bg-emerald-500/10 rounded-xl"></div><div class="absolute top-2 right-2 bg-emerald-500 text-white rounded-full w-8 h-8 flex items-center justify-center font-black shadow-md border-2 border-white animate-pop-in">✓</div>`;
+                        foundCount++; document.getElementById('matchVal').textContent = foundCount;
+                        document.getElementById('modeHintText').innerHTML = `${baseHint} (進度: ${foundCount} / ${targetCount})`;
+                        if (foundCount === targetCount) setTimeout(() => { playSound.win(); confetti({ particleCount: 150, spread: 80, origin: { y: 0.5 } }); showToast(`恭喜！找齊所有目標了！`, "success"); }, 300);
+                    } else {
+                        playSound.fail(); cardEl.classList.add('bg-rose-50', 'border-rose-400', 'animate-shake');
+                        setTimeout(() => cardEl.classList.remove('bg-rose-50', 'border-rose-400', 'animate-shake'), 400);
+                    }
+                });
+                gridDiv.appendChild(cardEl);
+            });
+            board.appendChild(gridDiv);
+        }
+
+        function setupMemoryGame() {
+            document.getElementById('modeTitle').textContent = '序列記憶挑戰';
+            const count = parseInt(document.getElementById('memoryCountSelect').value);
+            document.getElementById('modeHintText').textContent = `請長輩仔細記住這 ${count} 張牌的「順序」，記好後按下【開始挑戰】！`;
+
+            let memCards = [...currentDeck].sort(() => 0.5 - Math.random()).slice(0, count);
+            const board = document.getElementById('gameBoard');
+            const container = document.createElement('div');
+            container.className = "flex flex-wrap gap-3 md:gap-5 justify-center items-center w-full mb-10 mt-4";
+            
+            memCards.forEach((card, idx) => {
+                container.innerHTML += `
+                    <div class="bg-white border-[3px] border-amber-300 rounded-2xl p-2 md:p-4 w-24 h-32 md:w-32 md:h-44 flex flex-col items-center justify-center shadow-lg relative transform hover:-translate-y-1 transition-transform">
+                        <span class="text-4xl md:text-5xl mb-2 md:mb-3 drop-shadow-sm">${card.icon}</span>
+                        <span class="text-xs md:text-sm font-black text-amber-900 text-center">${card.name}</span>
+                        <div class="absolute -top-3 md:-top-4 bg-amber-600 text-white text-xs md:text-sm font-black px-3 md:px-4 py-1 rounded-full shadow border-2 border-white">第 ${idx + 1} 張</div>
+                    </div>
+                `;
+            });
+
+            const coverBtn = document.createElement('button');
+            coverBtn.className = "bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white px-8 md:px-10 py-3 md:py-4 rounded-2xl text-lg md:text-xl font-black shadow-xl transition-all transform hover:scale-105 active:scale-95 flex items-center gap-3";
+            coverBtn.innerHTML = `<span class="text-2xl">👀</span> <span>我記好了，開始挑戰！</span>`;
+            coverBtn.onclick = () => { playSound.pop(); startMemoryPlayPhase(memCards, container, coverBtn); };
+            board.appendChild(container); board.appendChild(coverBtn);
+        }
+
+        function startMemoryPlayPhase(memCards, container, coverBtn) {
+            coverBtn.remove();
+            document.getElementById('modeHintText').textContent = `挑戰開始！請從下方選出正確的卡片，依序放入上方的空格中！`;
+            let shuffled = memCards.map((c, i) => ({...c, originalIndex: i})).sort(() => 0.5 - Math.random());
+            let currentStep = 0;
+
+            container.innerHTML = `
+                <div class="w-full flex flex-col items-center gap-8 mt-4 animate-pop-in">
+                    <div class="w-full max-w-5xl p-6 bg-amber-100/50 rounded-3xl border-2 border-dashed border-amber-400 shadow-inner relative">
+                        <div class="absolute -top-4 left-1/2 transform -translate-x-1/2 bg-amber-500 text-white px-6 py-1.5 rounded-full text-sm font-black shadow-md flex items-center gap-2"><span>👇</span> 請依序將卡片排入此區</div>
+                        <div id="memorySlots" class="flex flex-wrap gap-3 justify-center items-center min-h-[9rem] md:min-h-[11rem]"></div>
+                    </div>
+                    <div id="memoryPool" class="flex flex-wrap gap-3 md:gap-4 justify-center items-center w-full max-w-5xl bg-white/60 p-4 md:p-6 rounded-3xl shadow-sm border border-amber-200"></div>
+                </div>
+            `;
+
+            const slotsContainer = document.getElementById('memorySlots');
+            const poolContainer = document.getElementById('memoryPool');
+
+            for(let i = 0; i < memCards.length; i++) {
+                slotsContainer.innerHTML += `<div id="slot-${i}" class="w-20 h-28 md:w-32 md:h-44 border-[3px] border-dashed border-amber-400/70 rounded-2xl flex items-center justify-center bg-white/40 relative transition-colors duration-300"><span class="text-amber-500/40 text-4xl md:text-5xl font-black">${i + 1}</span></div>`;
+            }
+
+            shuffled.forEach(card => {
+                const cardEl = document.createElement('div');
+                cardEl.className = "bg-white border-[3px] border-amber-300 rounded-2xl p-2 md:p-4 w-20 h-28 md:w-32 md:h-44 flex flex-col items-center justify-center shadow-lg cursor-pointer hover:-translate-y-2 hover:shadow-xl transition-all duration-300 active:scale-95";
+                cardEl.id = `pool-card-${card.id}`;
+                cardEl.innerHTML = `<span class="text-3xl md:text-5xl mb-1 md:mb-3 drop-shadow-sm">${card.icon}</span><span class="text-[10px] md:text-sm font-black text-amber-900 text-center leading-tight">${card.name}</span>`;
+
+                cardEl.onclick = () => {
+                    if (cardEl.classList.contains('placed')) return;
+                    if (card.originalIndex === currentStep) {
+                        playSound.match();
+                        cardEl.classList.add('placed', 'pointer-events-none', 'scale-50', 'opacity-0');
+                        const targetSlot = document.getElementById(`slot-${currentStep}`);
+                        targetSlot.classList.remove('border-dashed', 'border-amber-400/70', 'bg-white/40');
+                        targetSlot.classList.add('border-emerald-400', 'bg-emerald-50', 'shadow-md');
+                        targetSlot.innerHTML = `<div class="flex flex-col items-center justify-center w-full h-full animate-pop-in"><span class="text-3xl md:text-5xl mb-1 md:mb-3 drop-shadow-sm">${card.icon}</span><span class="text-[10px] md:text-sm font-black text-amber-900 text-center leading-tight">${card.name}</span><div class="absolute -top-3 -right-3 md:-top-4 md:-right-4 bg-emerald-500 text-white w-8 h-8 md:w-10 md:h-10 rounded-full flex items-center justify-center font-black text-base md:text-lg border-[3px] border-white shadow-lg animate-pop-in">${currentStep + 1}</div></div>`;
+                        currentStep++; document.getElementById('matchVal').textContent = currentStep;
+                        if (currentStep === memCards.length) setTimeout(() => { playSound.win(); confetti({ particleCount: 200, spread: 100, origin: { y: 0.5 }, zIndex: 100 }); showToast("記憶力太強了！順序完全正確！", "success"); }, 400);
+                    } else {
+                        playSound.fail(); cardEl.classList.add('bg-rose-100', 'border-rose-400', 'animate-shake');
+                        setTimeout(() => cardEl.classList.remove('bg-rose-100', 'border-rose-400', 'animate-shake'), 500);
+                    }
+                };
+                poolContainer.appendChild(cardEl);
+            });
+        }
+
+        // ================= 雙人對戰收牌模式 =================
+        function setupVersusGame() {
+            document.getElementById('modeTitle').textContent = '雙人對戰收牌模式';
+            scorePlayerA = 0; scorePlayerB = 0;
+            versusTurn = 'playerA';
+            document.getElementById('scoreA').textContent = '0';
+            document.getElementById('scoreB').textContent = '0';
+            document.getElementById('modeHintText').innerHTML = `現在輪到 : <strong id="turnIndicator" class="text-indigo-600 text-base">玩家 A (下方)</strong> 翻牌。翻對一組即可收牌得分並繼續翻！`;
+
+            let normalPool = [...currentDeck].sort(() => 0.5 - Math.random()).slice(0, 6);
+            let deckPairs = [...normalPool, ...normalPool].sort(() => 0.5 - Math.random());
+
+            const board = document.getElementById('gameBoard');
+            const wrapper = document.createElement('div');
+            wrapper.className = "flex flex-col items-center w-full max-w-5xl gap-6";
+
+            const scoreAreaHTML = `
+                <div class="w-full grid grid-cols-2 gap-4 bg-white/80 p-4 rounded-2xl border border-amber-200 shadow-sm">
+                    <div id="pileA" class="flex items-center gap-2 p-3 rounded-xl border-2 border-indigo-200 bg-indigo-50/50 min-h-[4rem] overflow-x-auto">
+                        <span class="text-xs font-black text-indigo-700 whitespace-nowrap">玩家 A 收牌區：</span>
+                        <div class="flex gap-1 items-center cards-collection-a"></div>
+                    </div>
+                    <div id="pileB" class="flex items-center gap-2 p-3 rounded-xl border-2 border-rose-200 bg-rose-50/50 min-h-[4rem] overflow-x-auto">
+                        <span class="text-xs font-black text-rose-700 whitespace-nowrap">玩家 B 收牌區：</span>
+                        <div class="flex gap-1 items-center cards-collection-b"></div>
+                    </div>
+                </div>
+            `;
+            wrapper.innerHTML += scoreAreaHTML;
+
+            const gridDiv = document.createElement('div');
+            gridDiv.className = "grid grid-cols-4 gap-3 md:gap-4 w-full";
+            const backStyle = getCardBackStyle();
+
+            deckPairs.forEach(card => {
+                const cardEl = document.createElement('div');
+                cardEl.className = "relative h-32 md:h-40 cursor-pointer perspective-1000 group";
+                cardEl.dataset.id = card.id;
+                cardEl.dataset.name = card.name;
+                cardEl.dataset.icon = card.icon;
+
+                cardEl.innerHTML = `
+                    <div class="w-full h-full relative transform-style-3d transition-transform duration-300 rounded-[1.25rem] card-inner shadow-md group-hover:shadow-xl group-hover:-translate-y-1">
+                        <div class="absolute inset-0 rounded-[1.25rem] flex flex-col items-center justify-center p-2 backface-hidden border-[3px]" style="${backStyle}">
+                            <span class="text-3xl md:text-4xl mb-1 drop-shadow-md">${cardBackConfig.icon}</span>
+                            <span class="text-[10px] md:text-xs font-black tracking-widest text-white/90 drop-shadow">${cardBackConfig.text}</span>
+                        </div>
+                        <div class="absolute inset-0 bg-white rounded-[1.25rem] flex flex-col items-center justify-center p-1 md:p-2 backface-hidden rotate-y-180 border-[3px] border-amber-300 shadow-inner">
+                            <span class="text-4xl md:text-5xl mb-1 drop-shadow-sm">${card.icon}</span>
+                            <span class="text-xs font-black text-amber-900 text-center leading-tight">${card.name}</span>
+                        </div>
+                    </div>
+                `;
+
+                cardEl.addEventListener('click', () => handleVersusCardClick(cardEl));
+                gridDiv.appendChild(cardEl);
+            });
+
+            wrapper.appendChild(gridDiv);
+            board.appendChild(wrapper);
+        }
+
+        function handleVersusCardClick(cardEl) {
+            if (vLockBoard || cardEl === vFirstCard || cardEl.classList.contains('collected')) return;
+            playSound.flip();
+            
+            const inner = cardEl.querySelector('.card-inner');
+            if (inner) {
+                inner.classList.add('rotate-y-180');
+                inner.classList.remove('group-hover:-translate-y-1');
+            }
+
+            if (!vFirstCard) { vFirstCard = cardEl; return; }
+            vSecondCard = cardEl; vLockBoard = true;
+
+            let isMatch = vFirstCard.dataset.id === vSecondCard.dataset.id;
+            if (isMatch) {
+                playSound.match();
+                [vFirstCard, vSecondCard].forEach(c => {
+                    c.classList.add('collected');
+                    c.style.visibility = 'hidden';
+                });
+
+                const icon = vFirstCard.dataset.icon;
+                const collectionBox = document.querySelector(versusTurn === 'playerA' ? '.cards-collection-a' : '.cards-collection-b');
+                if (collectionBox) {
+                    collectionBox.innerHTML += `<div class="w-8 h-8 rounded-lg bg-white border-2 border-slate-300 shadow flex items-center justify-center text-lg animate-pop-in">${icon}</div>`;
+                }
+
+                if (versusTurn === 'playerA') {
+                    scorePlayerA++;
+                    document.getElementById('scoreA').textContent = scorePlayerA;
+                } else {
+                    scorePlayerB++;
+                    document.getElementById('scoreB').textContent = scorePlayerB;
+                }
+
+                vFirstCard = null; vSecondCard = null; vLockBoard = false;
+                checkVersusWinner();
+            } else {
+                playSound.fail();
+                [vFirstCard, vSecondCard].forEach(c => {
+                    const face = c.querySelector('.rotate-y-180');
+                    if (face) face.classList.add('bg-rose-50', 'border-rose-400');
+                    c.classList.add('animate-shake');
+                });
+
+                vTimeout = setTimeout(() => {
+                    [vFirstCard, vSecondCard].forEach(c => {
+                        c.classList.remove('animate-shake');
+                        const inner = c.querySelector('.card-inner');
+                        const face = c.querySelector('.rotate-y-180');
+                        if (inner) {
+                            inner.classList.remove('rotate-y-180');
+                            inner.classList.add('group-hover:-translate-y-1');
+                        }
+                        if (face) face.classList.remove('bg-rose-50', 'border-rose-400');
+                    });
+                    vFirstCard = null; vSecondCard = null; vLockBoard = false;
+                    
+                    versusTurn = versusTurn === 'playerA' ? 'playerB' : 'playerA';
+                    const turnIndicator = document.getElementById('turnIndicator');
+                    if (turnIndicator) {
+                        if (versusTurn === 'playerA') {
+                            turnIndicator.textContent = "玩家 A (下方)";
+                            turnIndicator.className = "text-indigo-600 text-base";
+                        } else {
+                            turnIndicator.textContent = "玩家 B (上方)";
+                            turnIndicator.className = "text-rose-600 text-base";
+                        }
+                    }
+                }, 1000);
+            }
+        }
+
+        function checkVersusWinner() {
+            const totalPairs = document.querySelectorAll('.perspective-1000').length / 2;
+            if (scorePlayerA + scorePlayerB === totalPairs) {
+                setTimeout(() => {
+                    playSound.win();
+                    confetti({ particleCount: 200, spread: 100, origin: { y: 0.5 }, zIndex: 100 });
+                    
+                    let msg = "";
+                    if (scorePlayerA > scorePlayerB) msg = `🎉 遊戲結束！由 玩家 A 獲勝 (收集 ${scorePlayerA} 張)！`;
+                    else if (scorePlayerB > scorePlayerA) msg = `🎉 遊戲結束！由 玩家 B 獲勝 (收集 ${scorePlayerB} 張)！`;
+                    else msg = `🤝 遊戲結束！雙方平手 (各收集 ${scorePlayerA} 張)！`;
+                    
+                    showToast(msg, "success");
+                }, 400);
+            }
+        }
+
+        function openLessonPlan() { openModal('lessonPlanModal'); }
+        function closeLessonPlan() { closeModal('lessonPlanModal'); }
+        function openEditor() { renderEditorTable(); openModal('editorModal'); }
+        function closeEditor() { closeModal('editorModal'); initGame(); }
+
+        function renderEditorTable() {
+            const tbody = document.getElementById('editorTableBody');
+            if(!tbody) return;
+            tbody.innerHTML = '';
+            currentDeck.forEach(card => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 border-b border-slate-100 transition-colors">
+                        <td class="p-4 text-3xl text-center">${card.icon}</td>
+                        <td class="p-4 font-black text-amber-900 text-base">${card.name}</td>
+                        <td class="p-4"><span class="bg-slate-200 text-slate-700 px-3 py-1 rounded-lg text-xs font-bold shadow-sm">${card.category}</span></td>
+                        <td class="p-4 text-sm text-slate-600 font-medium">${card.desc}</td>
+                        <td class="p-4 text-right space-x-2 whitespace-nowrap">
+                            <button onclick="editCard(${card.id})" class="text-amber-700 hover:text-amber-900 font-bold text-xs bg-amber-100 hover:bg-amber-200 px-3 py-1.5 rounded-lg transition-colors">編輯</button>
+                            <button onclick="deleteCard(${card.id})" class="text-rose-600 hover:text-rose-800 font-bold text-xs bg-rose-100 hover:bg-rose-200 px-3 py-1.5 rounded-lg transition-colors">刪除</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        function openAddCardModal() {
+            document.getElementById('singleCardModalTitle').textContent = '新增自訂牌卡';
+            document.getElementById('editCardId').value = '';
+            document.getElementById('cardIconInput').value = '';
+            document.getElementById('cardNameInput').value = '';
+            document.getElementById('cardCategoryInput').value = '';
+            document.getElementById('cardDescInput').value = '';
+            openModal('singleCardModal');
+        }
+
+        function editCard(id) {
+            const card = currentDeck.find(c => c.id === id);
+            if (!card) return;
+            document.getElementById('singleCardModalTitle').textContent = '編輯牌卡';
+            document.getElementById('editCardId').value = card.id;
+            document.getElementById('cardIconInput').value = card.icon;
+            document.getElementById('cardNameInput').value = card.name;
+            document.getElementById('cardCategoryInput').value = card.category;
+            document.getElementById('cardDescInput').value = card.desc;
+            openModal('singleCardModal');
+        }
+
+        function closeSingleCardModal() { closeModal('singleCardModal'); }
+
+        function saveSingleCard() {
+            const id = document.getElementById('editCardId').value;
+            const icon = document.getElementById('cardIconInput').value.trim() || '📦';
+            const name = document.getElementById('cardNameInput').value.trim();
+            const category = document.getElementById('cardCategoryInput').value.trim() || '自訂';
+            const desc = document.getElementById('cardDescInput').value.trim();
+
+            if (!name) { showToast('請輸入卡片名稱！', 'error'); return; }
+
+            if (id) {
+                const card = currentDeck.find(c => c.id == id);
+                if (card) { card.icon = icon; card.name = name; card.category = category; card.desc = desc; }
+            } else {
+                const newId = currentDeck.length > 0 ? Math.max(...currentDeck.map(c => c.id)) + 1 : 1;
+                currentDeck.push({ id: newId, icon, name, category, desc });
+            }
+            
+            localStorage.setItem('youth_chest_deck', JSON.stringify(currentDeck));
+            closeSingleCardModal(); renderEditorTable(); showToast('牌卡已儲存成功！', 'success');
+        }
+
+        function deleteCard(id) {
+            if (currentDeck.length <= 12) { showToast('為了確保所有模式正常運作，牌庫至少需保留 12 張牌！', 'error'); return; }
+            customConfirm("確定要刪除這張牌卡嗎？", () => {
+                currentDeck = currentDeck.filter(c => c.id !== id);
+                localStorage.setItem('youth_chest_deck', JSON.stringify(currentDeck));
+                renderEditorTable(); showToast('牌卡已刪除！', 'success');
+            });
+        }
+
+        function resetDefaultDeck() {
+            customConfirm("確定要恢復預設牌庫嗎？所有自訂牌卡將會重置。", () => {
+                currentDeck = [...defaultDeck];
+                localStorage.setItem('youth_chest_deck', JSON.stringify(currentDeck));
+                renderEditorTable(); showToast('已恢復預設牌庫！', 'success');
+            });
+        }
+
+        function printCards() {
+            playSound.pop();
+            let printWin = window.open('', '_blank');
+            if(!printWin) { showToast("請允許彈出視窗以進行列印", "error"); return; }
+            
+            const layoutConfig = {
+                poker: { w: 63, h: 88, cols: 3, chunk: 9 },
+                large: { w: 80, h: 120, cols: 2, chunk: 4 },
+                square: { w: 85, h: 85, cols: 2, chunk: 6 }
+            };
+            
+            const cfg = layoutConfig[printSettings.size];
+            const borderCSS = printSettings.borderStyle === 'none' ? 'none' : `2px ${printSettings.borderStyle} ${printSettings.borderColor}`;
+            const dynamicBackStyle = getCardBackStyle();
+            
+            let html = `
+                <!DOCTYPE html>
+                <html lang="zh-TW">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>列印實體牌卡 - 青春百寶箱</title>
+                    <style>
+                        body { font-family: 'Noto Sans TC', sans-serif; padding: 0; margin: 0; text-align: center; background: #f8fafc; }
+                        .no-print { background: #fef3c7; padding: 15px; border-bottom: 2px solid #f59e0b; position: sticky; top: 0; z-index: 10; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+                        .no-print h3 { margin: 0 0 5px 0; color: #b45309; }
+                        .no-print p { margin: 0 0 10px 0; color: #78350f; font-size: 14px; }
+                        .print-btn { background: #d97706; color: white; border: none; padding: 10px 20px; font-size: 16px; font-weight: bold; border-radius: 8px; cursor: pointer; }
+                        .print-btn:hover { background: #b45309; }
+                        .page-container { padding: 10mm 0; background: white; margin-bottom: 20px; box-shadow: 0 0 10px rgba(0,0,0,0.1); display: flex; justify-content: center; }
+                        .grid { display: grid; grid-template-columns: repeat(${cfg.cols}, 1fr); gap: 10px; max-width: 210mm; padding: 0 10px; justify-content: center; }
+                        .card { border: ${borderCSS}; border-radius: 12px; width: ${cfg.w}mm; height: ${cfg.h}mm; display: flex; flex-direction: column; align-items: center; justify-content: center; background-color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+                        .card.empty { border: none; background: transparent; }
+                        .card-back { ${dynamicBackStyle} border: 2px solid rgba(0,0,0,0.25); }
+                        .icon { font-size: ${cfg.w > 70 ? '55px' : '45px'}; margin-bottom: 10px; }
+                        .title { font-size: ${cfg.w > 70 ? '22px' : '16px'}; font-weight: bold; color: #78350f; text-align: center; padding: 0 5px; line-height: 1.2; }
+                        .back-icon { font-size: ${cfg.w > 70 ? '45px' : '35px'}; margin-bottom: 5px; text-shadow: 1px 1px 3px rgba(0,0,0,0.3); }
+                        .back-title { font-size: ${cfg.w > 70 ? '18px' : '13px'}; font-weight: bold; color: rgba(255,255,255,0.9); letter-spacing: 3px; text-align: center; padding: 0 5px; text-shadow: 1px 1px 2px rgba(0,0,0,0.5); }
+                        @media print { 
+                            body { background: white; margin: 0; }
+                            .no-print { display: none; } 
+                            .page-container { padding: 0; margin: 0; box-shadow: none; align-items: center; }
+                            @page { margin: 10mm; size: A4 portrait; } 
+                            .page-break { page-break-after: always; break-after: page; } 
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="no-print">
+                        <h3>🖨️ 列印設定與雙面列印提示</h3>
+                        <p>尺寸：<strong>${cfg.w}x${cfg.h}mm</strong> | 邊框/背面樣式已套用設計工坊設定。</p>
+                        <p>若要雙面列印，請在列印選項選擇<strong>「雙面列印 (Two-Sided)」</strong>並設定為<strong>「長邊翻轉 (Flip on long edge)」</strong>。</p>
+                        <button class="print-btn" onclick="window.print()">立即開始列印</button>
+                    </div>
+            `;
+
+            let allCardsToPrint = [...currentDeck, ...funCards];
+            const CHUNK_SIZE = cfg.chunk; 
+
+            for (let i = 0; i < allCardsToPrint.length; i += CHUNK_SIZE) {
+                const chunk = allCardsToPrint.slice(i, i + CHUNK_SIZE);
+                
+                html += `<div class="page-container"><div class="grid">`;
+                chunk.forEach(card => {
+                    const funStyle = card.isFun ? 'background-color: #fff1f2;' : '';
+                    const funTitleStyle = card.isFun ? 'color: #be123c;' : '';
+                    const funDesc = card.isFun ? `<div style="font-size: 13px; color: #e11d48; margin-top: 5px; font-weight: bold;">${card.action}</div>` : '';
+                    
+                    html += `
+                        <div class="card" style="${funStyle}">
+                            <div class="icon">${card.icon}</div>
+                            <div class="title" style="${funTitleStyle}">${card.name}</div>
+                            ${funDesc}
+                        </div>
+                    `;
+                });
+                for(let k = chunk.length; k < CHUNK_SIZE; k++) html += `<div class="card empty"></div>`;
+                html += `</div></div><div class="page-break"></div>`;
+
+                html += `<div class="page-container"><div class="grid">`;
+                for(let r = 0; r < Math.ceil(CHUNK_SIZE / cfg.cols); r++) {
+                    let rowItems = [];
+                    for(let c = 0; c < cfg.cols; c++) {
+                        let index = r * cfg.cols + c;
+                        rowItems.push(index < chunk.length ? chunk[index] : null);
+                    }
+                    rowItems.reverse();
+                    rowItems.forEach(item => {
+                        if (item) {
+                            html += `
+                                <div class="card card-back">
+                                    <div class="back-icon">${cardBackConfig.icon}</div>
+                                    <div class="back-title">${cardBackConfig.text}</div>
+                                </div>
+                            `;
+                        } else {
+                            html += `<div class="card empty"></div>`;
+                        }
+                    });
+                }
+                html += `</div></div>`;
+                if(i + CHUNK_SIZE < allCardsToPrint.length) html += `<div class="page-break"></div>`;
+            }
+
+            html += `
+                    <script>setTimeout(() => { window.print(); }, 800);<\/script>
+                </body>
+                </html>
+            `;
+            
+            printWin.document.write(html);
+            printWin.document.close();
+        }
+    </script>
+</body>
+</html>
